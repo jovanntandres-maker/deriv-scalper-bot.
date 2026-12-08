@@ -3,143 +3,225 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deriv Scalper Bot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#07111f">
+<title>Deriv Scalper Bot MT5</title>
 <style>
-body{background:#101827;color:white;font-family:Arial;text-align:center;padding:15px}
-.panel{background:#1d2b40;padding:18px;margin:14px 0;border-radius:14px}
-h1{color:#00d084}
-button,select{padding:13px;margin:7px;border:0;border-radius:8px;font-size:16px}
-button{background:#00d084;color:#102030}
-.stop{background:#e74c3c;color:white}
-.price{font-size:30px;color:#00d084;font-weight:bold}
+*{box-sizing:border-box}
+body{margin:0;background:#07111f;color:#eef5ff;font-family:Arial,sans-serif;padding:18px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:23px;margin:8px 0;color:#52e0a0}
+small{color:#9aacc3}
+.card{background:#111f32;border:1px solid #263951;border-radius:15px;padding:16px;margin:15px 0}
+.status{color:#ffc65c;font-weight:bold}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{background:#0b1728;padding:13px;border-radius:10px;overflow-wrap:anywhere}
+.metric strong{display:block;font-size:17px;margin-top:7px}
+label{display:block;margin:13px 0 6px;color:#aebed1;font-size:13px}
+select,input{width:100%;padding:13px;background:#091525;color:white;border:1px solid #344962;border-radius:9px;font-size:15px}
+button{width:100%;padding:14px;border:0;border-radius:10px;font-size:15px;font-weight:bold;margin-top:10px;cursor:pointer}
+.start{background:#36d99a;color:#062116}
+.stop{background:#ef626b;color:white}
+.secondary{background:#263b55;color:white}
+.green{color:#52e0a0}
+.warning{color:#ffc65c}
+footer{text-align:center;color:#8192a8;font-size:12px;margin:25px 0}
 </style>
 </head>
 <body>
 
+<header>
+<div>
 <h1>DERIV SCALPER BOT</h1>
-<p>Monitor de índices sintéticos</p>
+<small>MT5 · Sistema de trading</small>
+</div>
+<div>⚡ MT5</div>
+</header>
 
-<div class="panel">
-<h3>Conexión Deriv</h3>
-<p id="status">Desconectado</p>
-<button onclick="connect()">CONECTAR</button>
-<button class="stop" onclick="disconnect()">DESCONECTAR</button>
+<div class="card">
+<div>Estado de conexión</div>
+<p class="status" id="connection">● MT5 desconectado</p>
+<small>Esperando integración con el robot MT5.</small>
 </div>
 
-<div class="panel">
-<h3>Seleccionar mercado</h3>
-<select id="market">
-<option value="1HZ100V">Volatility 100 (1s)</option>
-<option value="R_100">Volatility 100</option>
-<option value="R_75">Volatility 75</option>
-<option value="R_50">Volatility 50</option>
+<div class="grid">
+<div class="metric">
+<small>Temporalidad</small>
+<strong>M15</strong>
+</div>
+<div class="metric">
+<small>Gestión de riesgo</small>
+<strong class="green">Conservador</strong>
+</div>
+<div class="metric">
+<small>Estrategia</small>
+<strong>Scalping + tendencia</strong>
+</div>
+<div class="metric">
+<small>Modo</small>
+<strong id="modeView">Ambos</strong>
+</div>
+</div>
+
+<div class="card">
+<h3>📊 Mercados MT5</h3>
+<label>Buscar símbolo</label>
+<input id="symbol" placeholder="Ejemplo: Volatility 75 Index">
+<p class="warning" id="marketStatus">
+Pendiente de conexión para consultar los símbolos disponibles en MT5.
+</p>
+<button class="secondary" onclick="searchMarket()">Consultar símbolo</button>
+</div>
+
+<div class="card">
+<h3>⚙️ Configuración del bot</h3>
+
+<label>Modo de funcionamiento</label>
+<select id="mode" onchange="changeMode()">
+<option value="Ambos">Ambos</option>
+<option value="Manual">Manual</option>
+<option value="Automático">Automático</option>
 </select>
-<button onclick="changeMarket()">CAMBIAR</button>
+
+<label>Temporalidad</label>
+<select id="timeframe">
+<option value="M15">M15</option>
+</select>
+
+<label>Estrategia</label>
+<select id="strategy">
+<option>Scalping rápido + tendencia</option>
+</select>
+
+<label>Gestión de riesgo</label>
+<select id="risk">
+<option value="Conservador">Conservador</option>
+</select>
+
+<label>Stop Loss (puntos)</label>
+<input id="sl" type="number" value="100" min="1">
+
+<label>Take Profit (puntos)</label>
+<input id="tp" type="number" value="150" min="1">
+
+<label>Trailing Stop (puntos)</label>
+<input id="trailing" type="number" value="50" min="1">
+
+<label>Activar Break Even después de (puntos)</label>
+<input id="breakEven" type="number" value="75" min="1">
+
+<label>Riesgo máximo por operación (%)</label>
+<input id="riskPercent" type="number" value="0.5" min="0.1" max="1" step="0.1">
+
+<button class="secondary" onclick="saveSettings()">GUARDAR CONFIGURACIÓN</button>
+<p id="saveStatus" class="green"></p>
 </div>
 
-<div class="panel">
-<h3>Precio en tiempo real</h3>
-<div class="price" id="price">---</div>
-<p id="lastUpdate">Esperando conexión</p>
+<div class="card">
+<h3>🚀 Control del robot</h3>
+<p id="botStatus" class="warning">
+Robot sin conexión. No puede operar todavía.
+</p>
+<button class="start" onclick="startBot()">INICIAR BOT</button>
+<button class="stop" onclick="stopBot()">DETENER BOT</button>
+<button class="secondary" onclick="manualSignal()">SEÑAL MANUAL</button>
 </div>
 
-<div class="panel">
-<h3>Control del robot</h3>
-<button onclick="startBot()">INICIAR</button>
-<button class="stop" onclick="stopBot()">DETENER</button>
-<p id="botStatus">Robot apagado</p>
-<p id="signal">Sin señales</p>
+<div class="card">
+<h3>📈 Señales</h3>
+<p id="signal">Esperando datos reales del mercado MT5.</p>
+<small>Las señales reales necesitan conexión con MT5.</small>
 </div>
+
+<footer>
+DERIV SCALPER BOT MT5<br>
+Versión 2.0 · Interfaz de configuración
+</footer>
 
 <script>
-let ws=null;
-let running=false;
-let subscription=null;
-
-function connect(){
-  disconnect();
-  const status=document.getElementById("status");
-  status.innerText="Conectando...";
-  ws=new WebSocket(
-    "wss://api.derivws.com/trading/v1/options/ws/public"
-  );
-
-  ws.onopen=()=>{
-    status.innerText="Conectado a Deriv";
-    subscribeTicks();
-  };
-
-  ws.onmessage=(event)=>{
-    const data=JSON.parse(event.data);
-
-    if(data.error){
-      status.innerText="Error: "+data.error.message;
-      return;
-    }
-
-    if(data.msg_type==="tick"){
-      document.getElementById("price").innerText=
-        data.tick.quote;
-      document.getElementById("lastUpdate").innerText=
-        "Última actualización: "+new Date().toLocaleTimeString();
-    }
-  };
-
-  ws.onerror=()=>{
-    status.innerText="Error de conexión";
-  };
-
-  ws.onclose=()=>{
-    status.innerText="Desconectado";
-  };
+function changeMode(){
+ document.getElementById("modeView").textContent =
+ document.getElementById("mode").value;
 }
 
-function subscribeTicks(){
-  if(!ws || ws.readyState!==1)return;
-
-  ws.send(JSON.stringify({
-    ticks:document.getElementById("market").value,
-    subscribe:1
-  }));
+function searchMarket(){
+ const symbol = document.getElementById("symbol").value.trim();
+ document.getElementById("marketStatus").textContent =
+ symbol
+ ? "Símbolo solicitado: " + symbol +
+ ". Pendiente de consultar en MT5."
+ : "Escribe el nombre de un símbolo.";
 }
 
-function changeMarket(){
-  if(ws && ws.readyState===1){
-    ws.send(JSON.stringify({forget_all:"ticks"}));
-    document.getElementById("price").innerText="---";
-    subscribeTicks();
-  }else{
-    alert("Primero conecta Deriv");
-  }
+function saveSettings(){
+ const ids = ["sl","tp","trailing","breakEven","riskPercent"];
+ const values = {};
+
+ for(const id of ids){
+   const input = document.getElementById(id);
+   const value = Number(input.value);
+
+   if(!Number.isFinite(value) || value <= 0){
+     document.getElementById("saveStatus").textContent =
+     "Revisa los valores. Todos deben ser mayores que cero.";
+     return;
+   }
+   values[id] = value;
+ }
+
+ if(values.riskPercent > 1){
+   document.getElementById("saveStatus").textContent =
+   "El riesgo conservador no debe superar el 1 %.";
+   return;
+ }
+
+ localStorage.setItem("derivBotSettings",JSON.stringify({
+   ...values,
+   mode:document.getElementById("mode").value,
+   timeframe:document.getElementById("timeframe").value,
+   strategy:document.getElementById("strategy").value
+ }));
+
+ document.getElementById("saveStatus").textContent =
+ "Configuración guardada en este navegador.";
 }
 
-function disconnect(){
-  if(ws){
-    if(ws.readyState===1){
-      ws.close();
-    }
-    ws=null;
-  }
-  document.getElementById("status").innerText="Desconectado";
+function loadSettings(){
+ const saved = localStorage.getItem("derivBotSettings");
+ if(!saved) return;
+
+ try{
+   const values = JSON.parse(saved);
+   ["sl","tp","trailing","breakEven","riskPercent"].forEach(id=>{
+     if(values[id] !== undefined)
+       document.getElementById(id).value = values[id];
+   });
+
+   if(values.mode)
+     document.getElementById("mode").value = values.mode;
+
+   changeMode();
+ }catch(error){
+   console.log("No se pudieron cargar los ajustes.");
+ }
 }
 
 function startBot(){
-  if(!ws || ws.readyState!==1){
-    alert("Primero conecta Deriv");
-    return;
-  }
-  running=true;
-  document.getElementById("botStatus").innerText=
-    "Monitor iniciado - sin operaciones";
+ document.getElementById("botStatus").textContent =
+ "No iniciado: falta conectar el robot ejecutor de MT5.";
 }
 
 function stopBot(){
-  running=false;
-  document.getElementById("botStatus").innerText=
-    "Robot detenido";
-  document.getElementById("signal").innerText="Sin señales";
+ document.getElementById("botStatus").textContent =
+ "Interfaz detenida. No hay órdenes ejecutándose desde esta página.";
 }
+
+function manualSignal(){
+ document.getElementById("signal").textContent =
+ "Sin señal: faltan datos de mercado en tiempo real de MT5.";
+}
+
+loadSettings();
 </script>
 </body>
   </html>
